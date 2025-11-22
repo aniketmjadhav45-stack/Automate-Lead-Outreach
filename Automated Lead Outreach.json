@@ -1,0 +1,1256 @@
+{
+  "name": "Automated Lead Outreach",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Generate Leads",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "What Is the Search term",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "What Location or city want to search",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1768d768-3860-4db6-9d79-1c58a3264a99",
+      "name": "On form submission",
+      "webhookId": "dbd4f880-fb60-4095-a1f4-72301b8b7f4f"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Fetch new data from previous scrape node\nconst newData = $('Scrape Maps').all();\n\n// Fetch existing data from Google Sheets or DB\nconst existing = $('Get Saved').all();\n\n// Build a set of existing titles (case-insensitive, trimmed)\nconst existingTitles = new Set(\n  existing\n    .map(e => (e.json.title || e.json.Title || \"\").toLowerCase().trim())\n    .filter(Boolean)\n);\n\n// Filter out newData items whose title already exists in saved set\nconst filtered = newData.filter(b => {\n  const name = (b.json.title || b.json.Title || \"\").toLowerCase().trim();\n  return name && !existingTitles.has(name);\n});\n\n// If no new leads, return a clear message for downstream nodes\nif (filtered.length === 0) {\n  return [{\n    json: {\n      message: 'No new leads found',\n      status: 'stopped'\n    }\n  }];\n}\n\n// Otherwise, return filtered new leads\nreturn filtered;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "5c624189-86c0-4a7c-8bbc-aba9a186c669",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/compass~crawler-google-places/run-sync-get-dataset-items?token=apify_api_xyOB3TgFhUTM9akbqAqkCsO6vwtmKb0ABpv8",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer apify_api_xyOB3TgFhUTM9akbqAqkCsO6vwtmKb0ABpv8"
+            },
+            {
+              "name": "Accept",
+              "value": "Application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"includeWebResults\": false,\n  \"language\": \"en\",\n  \"locationQuery\": \"{{ $json['What Location or city want to search'] }}\",\n  \"maxCrawledPlacesPerSearch\": 10,\n  \"maxImages\": 0,\n  \"maximumLeadsEnrichmentRecords\": 0,\n  \"scrapeContacts\": false,\n  \"scrapeDirectories\": false,\n  \"scrapeImageAuthors\": false,\n  \"scrapePlaceDetailPage\": false,\n  \"scrapeReviewsPersonalData\": true,\n  \"scrapeTableReservationProvider\": false,\n  \"searchStringsArray\": [\n    \"{{ $json['What Is the Search term'] }}\"\n  ],\n  \"skipClosedPlaces\": false\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        160,
+        0
+      ],
+      "id": "9c8431d3-8134-4820-a716-345eceba9c13",
+      "name": "Scrape Maps"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs",
+          "mode": "list",
+          "cachedResultName": "Lead Scraper",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        304,
+        0
+      ],
+      "id": "26284078-6a3c-440d-bdc3-fabd4fdc33bc",
+      "name": "Get Saved",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OmLXUOoaEDQPg0td",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7209753e-360d-4ea0-87d5-35ebbb445a90",
+              "leftValue": "={{ $json.totalScore }}",
+              "rightValue": 3.5,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        608,
+        0
+      ],
+      "id": "39cd2036-b5dc-44d0-a14d-9ce2a73285da",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs",
+          "mode": "list",
+          "cachedResultName": "Lead Scraper",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $now }}",
+            "Category": "={{ $json.categoryName }}",
+            "Tittle": "={{ $json.title }}",
+            "State": "={{ $json.state }}",
+            "City": "={{ $json.city }}",
+            "Street": "={{ $json.street }}",
+            "Website": "={{ $json.website }}",
+            "Phone": "={{ $json.phone }}",
+            "Rating": "={{ $json.totalScore }}",
+            "Reviews": "={{ $json.reviewsCount }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Tittle",
+              "displayName": "Tittle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "State",
+              "displayName": "State",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "City",
+              "displayName": "City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Street",
+              "displayName": "Street",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Website",
+              "displayName": "Website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Rating",
+              "displayName": "Rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reviews",
+              "displayName": "Reviews",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Facebook",
+              "displayName": "Facebook",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        752,
+        0
+      ],
+      "id": "326c0a30-c3dd-4e08-9cdd-06f7b16428c6",
+      "name": "Save New Lead",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OmLXUOoaEDQPg0td",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs",
+          "mode": "list",
+          "cachedResultName": "Lead Scraper",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "stetus"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        0
+      ],
+      "id": "bce5d514-f03d-4df4-9771-1035d95fa377",
+      "name": "Get New Lead",
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OmLXUOoaEDQPg0td",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "df42ad0d-5690-4de4-8cf9-1cc003c142ac",
+              "leftValue": "={{ $json.Website }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "57cec941-4f45-4df7-bb7a-ae43ef1fd58c",
+      "name": "Filter1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "5d2d57b6-30ee-4653-8b69-8f35fd5e6212",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.firecrawl.dev/v1/scrape",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer fc-eb16b192f33a434e9360f34d1529b94e"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"url\": \"{{ $json.Website }}\",\n  \"formats\": [\n    \"markdown\",\n    \"html\"\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1408,
+        128
+      ],
+      "id": "82ac4554-a0a6-4b49-bb83-c4a158b9ba64",
+      "name": "Scrap Website Content",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputText = $json[\"htmlContent\"] || \"\";  // raw HTML or text to parse\n\n// Regex patterns\nconst emailPattern = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-z]{2,}/gi;\nconst facebookPattern = /https?:\\/\\/(www\\.)?facebook\\.com\\/[a-zA-Z0-9_.-]+/gi;\nconst instagramPattern = /https?:\\/\\/(www\\.)?instagram\\.com\\/[a-zA-Z0-9_.-]+/gi;\nconst twitterPattern = /https?:\\/\\/(www\\.)?twitter\\.com\\/[a-zA-Z0-9_]+/gi;\nconst linkedinPattern = /https?:\\/\\/(www\\.)?linkedin\\.com\\/in\\/[a-zA-Z0-9_-]+/gi;\n\n// Extract and dedupe matches\nconst extractUnique = (pattern) => [...new Set(inputText.match(pattern) || [])];\n\nconst emails = extractUnique(emailPattern);\nconst facebookLinks = extractUnique(facebookPattern);\nconst instagramLinks = extractUnique(instagramPattern);\nconst twitterLinks = extractUnique(twitterPattern);\nconst linkedinLinks = extractUnique(linkedinPattern);\n\nreturn [{\n  json: {\n    emails: emails.join(\", \"),\n    facebook: facebookLinks.join(\", \"),\n    instagram: instagramLinks.join(\", \"),\n    twitter: twitterLinks.join(\", \"),\n    linkedin: linkedinLinks.join(\", \")\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        128
+      ],
+      "id": "1fe0bc54-28c5-42e7-8e52-cc739a140bfa",
+      "name": "Extract Info"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Minimum and maximum delay in seconds\nconst minSeconds = 1;\nconst maxSeconds = 5;\n\n// Generate random delay in seconds\nconst randomSeconds = Math.floor(Math.random() * (maxSeconds - minSeconds + 1)) + minSeconds;\n\nreturn [\n  {\n    json: {\n      delayInSeconds: randomSeconds\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        128
+      ],
+      "id": "d1bdb2c6-aaa9-4c61-a4b4-844becc0b79d",
+      "name": "Random Delay"
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.delayInSeconds }}"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1984,
+        128
+      ],
+      "id": "b118f019-d350-4b8b-a4f9-6fcaebf02150",
+      "name": "Wait",
+      "webhookId": "efd28f64-b791-44be-ab3c-73d0cc1bae07"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs",
+          "mode": "list",
+          "cachedResultName": "Lead Scraper",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Website": "={{ $('Loop Over Items').item.json.Website }}",
+            "Email": "={{ $('Extract Info').item.json.emails }}",
+            "Facebook": "={{ $('Extract Info').item.json.facebook }}",
+            "Instgram": "={{ $('Extract Info').item.json.instagram }}",
+            "TWitter": "={{ $('Extract Info').item.json.twitter }}",
+            "LinkedIN": "={{ $('Extract Info').item.json.linkedin }}"
+          },
+          "matchingColumns": [
+            "Website"
+          ],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Tittle",
+              "displayName": "Tittle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "State",
+              "displayName": "State",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "City",
+              "displayName": "City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Street",
+              "displayName": "Street",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Website",
+              "displayName": "Website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Rating",
+              "displayName": "Rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Reviews",
+              "displayName": "Reviews",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Facebook",
+              "displayName": "Facebook",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stetus",
+              "displayName": "stetus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Instgram",
+              "displayName": "Instgram",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "TWitter",
+              "displayName": "TWitter",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LinkedIN",
+              "displayName": "LinkedIN",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2176,
+        128
+      ],
+      "id": "4b78fa5f-0190-46b6-b7ae-5dc3b0788917",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OmLXUOoaEDQPg0td",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1408,
+        -224
+      ],
+      "id": "3329ee72-0119-433c-97b4-2fa2def83165",
+      "name": "Loop Over Items1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        -64
+      ],
+      "id": "5fbda71c-43ed-4d43-b6d4-f8da5778fd6e",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Qj2qgCOlkplL9oWi",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "*Find New Lead*",
+        "height": 304,
+        "width": 1248
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -96,
+        -96
+      ],
+      "typeVersion": 1,
+      "id": "7e30565b-94ff-449b-ab31-c20263b017d4",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "Generate OutReach Email",
+        "height": 464,
+        "width": 944,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1344,
+        -400
+      ],
+      "typeVersion": 1,
+      "id": "73552067-53e7-40c1-bd2a-f8b82ed64f93",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "Email And Social",
+        "height": 224,
+        "width": 960,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1344,
+        80
+      ],
+      "typeVersion": 1,
+      "id": "84fcb0d6-d88c-455c-b25d-526d2e0c9de9",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs",
+          "mode": "list",
+          "cachedResultName": "Lead Scraper",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SerML3gXr7QClBZQJd_dxr0hSeL3tRjF5sFwfL-cnSs/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Website": "={{ $('Loop Over Items').item.json.Website }}",
+            "message": "={{ $json. output }}",
+            "stetus": "=processed"
+          },
+          "matchingColumns": [
+            "Website"
+          ],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Tittle",
+              "displayName": "Tittle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "State",
+              "displayName": "State",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "City",
+              "displayName": "City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Street",
+              "displayName": "Street",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Website",
+              "displayName": "Website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Rating",
+              "displayName": "Rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Reviews",
+              "displayName": "Reviews",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Facebook",
+              "displayName": "Facebook",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "stetus",
+              "displayName": "stetus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Instgram",
+              "displayName": "Instgram",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "TWitter",
+              "displayName": "TWitter",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "LinkedIN",
+              "displayName": "LinkedIN",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1984,
+        -208
+      ],
+      "id": "573627c5-955a-4e32-9c40-19bcb95901c2",
+      "name": "Update row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OmLXUOoaEDQPg0td",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert at writing friendly, casual cold outreach emails following this exact style and structure:\n\nUse these input variables:\n\nCategory: {{$('Get New Leads').item.json.Category }}\n\nBusiness Name: {{ $('Get New Leads').item.json.Title }}\n\nRating: {{ $('Get New Leads').item.json.Rating }}\n\nReview Count: {{ $('Get New Leads').item.json.Reviews }}\n\nEmail format to model exactly:\n\nHi [Business Name] team,\n\nYou are doing a great job as [Category]!\n\nI checked out your [Rating]-star rating with [Review Count] reviews and customers are very happy ;)\n\nWould you like to know how to get 30% more bookings while reducing no shows by 50%? I just made a quick video for you sharing how you can do this.\n\nI'm Fabian, an AI systems expert helping [Category] businesses increase revenue and cut costs.\n\nJust reply \"yes\" and I send over the video ;)\n\nFabian Markl\n\nhttps://www.linkedin.com/in/fabimarkl/\n\nRequirements:\n\nKeep the tone friendly and casual\n\nUse the exact phrasing and emoji placement as in the example\n\nPersonalize dynamically with the given input variables\n\nEnd with a clear, simple call to action (\"Just reply 'yes' and I send over the video ;)\")\n\nSign the email as \"Fabian Markl\" with the LinkedIn URL\n\nGenerate outreach emails fitting this style and data input.\n\n",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        1680,
+        -208
+      ],
+      "id": "cbdeb28e-74ed-4058-8736-a08d3c271a9f",
+      "name": "Email Generator"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Extract Info').item.json.emails }}",
+        "subject": "=The leads \"{{ $('On form submission').item.json  ['What is your search term?'] }}\" in {{ $('On form submission').item.json['What location/cit y you want to search?'] }} is  complete",
+        "message": "=Hi {{ $('On form submission').item.json['What is your search term?'] }} team,  The leads \"{{ $('On form submission').item.json['What is your search term?'] }}\" in {{ $('On form submission').item.json['What location/cit y you want to search?'] }} is looking very promising!  I noticed there is strong interest and engagement in this area, which could be a great opportunity for your business growth.  Would you like me to share some tailored strategies to help you capture these leads effectively and boost your conversions?  I'm Fabian, an AI systems expert helping businesses like yours increase revenue and reduce costs.  Just reply \"yes\" and I’ll send over a quick personalized plan ;)  Aniket jadhav https://www.linkedin.com/in/fabimarkl/",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1680,
+        -368
+      ],
+      "id": "f632c0e8-b483-4fc7-a3bc-8cc53796248c",
+      "name": "Send a message",
+      "webhookId": "a8cf32aa-12c6-4bff-895a-df7ede2cd640",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "0EHMR6q7kdEECojP",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Scrape Maps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Maps": {
+      "main": [
+        [
+          {
+            "node": "Get Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Saved": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Save New Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save New Lead": {
+      "main": [
+        [
+          {
+            "node": "Get New Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get New Lead": {
+      "main": [
+        [
+          {
+            "node": "Filter1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Scrap Website Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrap Website Content": {
+      "main": [
+        [
+          {
+            "node": "Extract Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Info": {
+      "main": [
+        [
+          {
+            "node": "Random Delay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Random Delay": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Email Generator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Generator": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "fbf96cd4-8f81-4068-b38a-5a0e23a36cbc",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "21ffa506762b098762719e613b24dfaf1f9d4d479a3d916b888f664be5116e34"
+  },
+  "id": "vmBHj8aXLrAccCrU",
+  "tags": []
+}
